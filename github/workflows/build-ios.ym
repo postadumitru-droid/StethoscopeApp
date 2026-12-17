@@ -1,0 +1,35 @@
+name: Build Unsigned iOS IPA
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npx expo prebuild --platform ios --no-install
+      - name: Install CocoaPods
+        run: cd ios && pod install
+      - name: Build Unsigned IPA
+        run: |
+          cd ios
+          xcodebuild -workspace StethoscopeApp.xcworkspace \
+            -scheme StethoscopeApp \
+            -configuration Release \
+            -sdk iphoneos \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            -archivePath $PWD/build/StethoscopeApp.xcarchive \
+            archive
+          mkdir -p Payload
+          cp -r $PWD/build/StethoscopeApp.xcarchive/Products/Applications/*.app Payload/
+          zip -r ../StethoscopeApp.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StethoscopeApp-IPA
+          path: StethoscopeApp.ipa
